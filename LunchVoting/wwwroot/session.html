@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>Team Lunch Voting</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css" />
+</head>
+<body>
+
+    
+    <header class="global-header" data-bind="visible: isLoggedIn" style="display: none;">
+        <div class="header-logo"> LunchVoting</div>
+        <div class="user-profile-bar-header">
+            <span>Logged in as: <strong data-bind="text: phoneNumber"></strong></span>
+            <button class="logout-button" data-bind="click: logout">Logout</button>
+        </div>
+    </header>
+
+    <div class="global-invite-banner" data-bind="visible: globalPendingInvites().length > 0" style="display: none;">
+        <div data-bind="foreach: globalPendingInvites">
+            <div class="invite-alert">
+                <span>You have been invited to co-host <strong><span data-bind="text: sessionName"></span></strong>.</span>
+                <div class="invite-actions">
+                    <button class="btn-accept" data-bind="click: $parent.acceptInvite">Accept</button>
+                    <button class="btn-reject" data-bind="click: $parent.rejectInvite">Reject</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <h1 data-bind="text: sessionName"></h1>
+
+    <p class="session-status" data-bind="visible: isLoading">Loading session...</p>
+
+    <div data-bind="visible: !isLoading()">
+
+        
+        <div class="panel login-panel" data-bind="visible: !isLoggedIn()">
+            <h2>Login to Vote</h2>
+            <p class="subtitle">Enter your phone number to join this voting session.</p>
+            <label for="loginPhone">Phone Number:</label>
+            <input type="tel" id="loginPhone" data-bind="value: phoneNumber, valueUpdate: 'input', event: { keypress: handleLoginEnterKey }" placeholder="e.g. 01712345678" />
+            <button data-bind="click: login, enable: phoneNumber() && phoneNumber().length > 0">Login & Join</button>
+            <p class="history-link"><a href="home.html">← Back to home</a></p>
+        </div>
+
+        
+        <div class="panel waiting-panel" data-bind="visible: isWaitingRoom" style="display: none; text-align: center; max-width: 500px; margin: 40px auto;">
+            <p style="font-size: 1.1rem; color: #475569; margin-bottom: 20px;">
+                The <strong><span data-bind="text: sessionName"></span></strong> poll hasn't started yet.
+            </p>
+            <div style="background: #f1f5f9; padding: 15px; border-radius: 8px; border: 1px solid #cbd5e1;">
+                <span style="font-size: 0.9rem; color: #64748b; text-transform: uppercase; font-weight: 700;">Next Session Starts At:</span><br />
+                <strong style="font-size: 1.3rem; color: #0f172a;" data-bind="text: nextStartTime"></strong>
+            </div>
+            
+            <div data-bind="visible: lastWinner" style="margin-top: 25px; padding-top: 20px; border-top: 1px dashed #cbd5e1;">
+                <p style="font-size: 0.9rem; color: #64748b; margin-bottom: 5px;">Last time, you went to:</p>
+                <p style="font-size: 1.4rem; margin: 0;">
+                    👑 <strong style="color: #d97706;" data-bind="text: lastWinner"></strong>
+                </p>
+            </div>
+            <p class="history-link" style="margin-top: 20px;"><a href="home.html">← Back to home</a></p>
+        </div>
+
+        
+        <div data-bind="visible: isLoggedIn" style="display: none;">
+            <div class="dashboard-grid session-grid" data-bind="visible: !isWaitingRoom()">
+                <div class="grid-column">
+                    <div class="panel">
+                        <h2>Suggested Restaurants</h2>
+
+                        
+                        <div class="global-undo-container" data-bind="visible: hasVoted() && !isClosed()" style="display: none;">
+                            <button class="undo-votes-button" data-bind="click: undoVote">
+                                ↩ Undo My Votes
+                            </button>
+                        </div>
+
+                        <div class="add-restaurant" data-bind="visible: !isClosed()">
+                            <input type="text"
+                                   data-bind="value: newRestaurantName, valueUpdate: 'input', event: { keypress: handleEnterKey }"
+                                   placeholder="Suggest a restaurant..." />
+                            <button data-bind="click: addRestaurant, enable: newRestaurantName().trim().length > 0">
+                                Add
+                            </button>
+                        </div>
+
+                        
+                        <div class="submission-panel" data-bind="visible: stagedVotes().length > 0 && !hasVoted()" style="display: none;">
+                            <span class="submission-info">
+                                You have ranked <strong data-bind="text: stagedVotes().length"></strong> of 3 choices.
+                            </span>
+                            <button class="submit-votes-button" data-bind="click: submitRankedVotes">
+                                Lock In Votes
+                            </button>
+                        </div>
+
+                        <ul class="restaurant-list" data-bind="foreach: restaurants">
+                            <li data-bind="css: { winner: $parent.isWinner($data) }">
+                                <div class="restaurant-info" style="display: flex; flex-direction: column; align-items: stretch; gap: 8px; flex: 1; margin-right: 16px;">
+                                    <div style="display: flex; align-items: center; gap: 12px; width: 100%;">
+                                        <span class="name" data-bind="text: name"></span>
+
+                                        
+                                        <span class="staged-badge" data-bind="visible: $parent.stagedVotes.indexOf(id) >= 0, text: $parent.stagedVotes.indexOf(id) === 0 ? '1st' : ($parent.stagedVotes.indexOf(id) === 1 ? '2nd' : '3rd'), css: 'choice-' + ($parent.stagedVotes.indexOf(id) + 1)"></span>
+                                    </div>
+
+                                    
+                                    <div class="progress-bar-container" data-bind="attr: { title: totalPoints() + ' points achieved' }">
+                                        <div class="progress-bar-fill" data-bind="style: { width: (totalPoints() / $parent.maxPoints() * 100) + '%' }"></div>
+                                    </div>
+                                </div>
+
+                                <button class="rank-button" data-bind="click: $parent.toggleRank, text: $parent.stagedVotes.indexOf(id) >= 0 ? 'Deselect' : 'Rank', visible: !$parent.isClosed() && !$parent.hasVoted(), css: { deselect: $parent.stagedVotes.indexOf(id) >= 0 }">
+                                </button>
+                            </li>
+                        </ul>
+
+                        <p class="empty-message" data-bind="visible: restaurants().length === 0">
+                            No suggestions yet!
+                        </p>
+                    </div>
+                </div>
+
+                
+                <div class="grid-column sidebar">
+                    <div class="sticky-sidebar">
+                        <p class="closed-banner" data-bind="visible: isClosed">
+                            🔒 This session is closed.
+                            <span data-bind="visible: winnerName">Winner: <strong data-bind="text: winnerName"></strong></span>
+                        </p>
+
+                        <div class="panel expiry-panel" data-bind="visible: !isClosed()">
+                            <h2>Time Remaining</h2>
+                            <p class="expiry-note">
+                                <span class="stopwatch-display" data-bind="text: countdownDisplay"></span>
+                            </p>
+                        </div>
+
+                        
+                        <div class="panel trending-panel" data-bind="visible: trendingRestaurants().length > 0">
+                            <h2>🔥 Trending Places</h2>
+                            <ul class="trending-list" data-bind="foreach: trendingRestaurants">
+                                <li>
+                                    <span class="trending-rank" data-bind="text: '#' + ($index() + 1)"></span>
+                                    <span class="trending-name" data-bind="text: $data"></span>
+                                </li>
+                            </ul>
+                        </div>
+
+                        
+                        <div class="panel admin-panel" data-bind="visible: !isClosed() && (isCreator() || isCoHost())">
+                            <h2>Host Controls</h2>
+
+                            
+                            <div class="cohost-section" data-bind="visible: isCreator && !isClosed()" style="margin-bottom: 20px;">
+                                <label style="font-size: 0.85rem;">Invite a Co-Host (Phone):</label>
+                                <div style="display: flex; gap: 8px; margin-bottom: 8px;">
+                                    <input type="tel" placeholder="01712345678" data-bind="value: newCoHostPhone" style="margin-bottom: 0;" />
+                                    <button data-bind="click: inviteCoHost" style="width: auto;">Invite</button>
+                                </div>
+
+                                <ul data-bind="foreach: coHosts" style="list-style: none; padding-top: 5px; font-size: 0.85rem;">
+                                    <li style="display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #e2e8f0;">
+                                        <span>🛡️ <span data-bind="text: $data"></span></span>
+                                        <button data-bind="click: $parent.removeCoHost" style="width: auto; padding: 2px 8px; font-size: 0.75rem; background: transparent; color: #ef4444; box-shadow: none; border: 1px solid #ef4444;">
+                                            Remove
+                                        </button>
+                                    </li>
+                                </ul>
+
+                                <ul data-bind="foreach: sessionPendingInvites, visible: sessionPendingInvites().length > 0" style="list-style: none; padding-top: 5px; font-size: 0.85rem;">
+                                    <li style="display: flex; align-items: center; padding: 6px 0; border-bottom: 1px solid #e2e8f0; color: #64748b;">
+                                        <span>⏳ <span data-bind="text: $data"></span> (Pending)</span>
+                                    </li>
+                                </ul>
+                            </div>
+
+                            <button class="close-button" data-bind="click: closeSession, visible: !isClosed()">
+                                Close Session
+                            </button>
+                        </div>
+
+                        <p class="history-link"><a href="home.html">← Back to home</a></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/knockout/3.5.1/knockout-latest.min.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

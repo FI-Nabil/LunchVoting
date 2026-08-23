@@ -1,0 +1,6 @@
+@LunchVoting_HostAddress = http://localhost:5192
+
+GET {{LunchVoting_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

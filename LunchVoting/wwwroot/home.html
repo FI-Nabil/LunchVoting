@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>Team Lunch Voting</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css" />
+</head>
+<body>
+
+    
+    <header class="global-header" data-bind="visible: isLoggedIn" style="display: none;">
+        <div class="header-logo"> LunchVoting</div>
+        <div class="user-profile-bar-header">
+            <span>Logged in as: <strong data-bind="text: phoneNumber"></strong></span>
+            <button class="logout-button" data-bind="click: logout">Logout</button>
+        </div>
+    </header>
+
+    <div class="global-invite-banner" data-bind="visible: globalPendingInvites().length > 0" style="display: none;">
+        <div data-bind="foreach: globalPendingInvites">
+            <div class="invite-alert">
+                <span>You have been invited to co-host <strong><span data-bind="text: sessionName"></span></strong>.</span>
+                <div class="invite-actions">
+                    <button class="btn-accept" data-bind="click: $parent.acceptInvite">Accept</button>
+                    <button class="btn-reject" data-bind="click: $parent.rejectInvite">Reject</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <h1>Where's the team eating today?</h1>
+
+    
+    <div class="panel login-panel" data-bind="visible: !isLoggedIn()">
+        <h2>Login</h2>
+        <p class="subtitle">Enter your phone number to access sessions</p>
+        <label for="loginPhone">Phone Number:</label>
+        <input type="tel"
+               id="loginPhone"
+               data-bind="value: phoneNumber, valueUpdate: 'input', event: { keypress: handleLoginEnterKey }"
+               placeholder="e.g. 01712345678"
+               oninput="this.value = this.value.replace(/[^0-9]/g, '')" />
+        <button data-bind="click: login, enable: phoneNumber() && phoneNumber().length > 0">Login</button>
+    </div>
+
+    
+    <div data-bind="visible: isLoggedIn" style="display: none;">
+        <div class="dashboard-grid home-grid">
+            
+            <div class="grid-column">
+                <div class="panel">
+                    <h2>Start a lunch poll</h2>
+
+                    
+                    <div style="display: flex; gap: 15px; margin-bottom: 15px; background: #f1f5f9; padding: 10px; border-radius: 8px;">
+                        <label style="margin:0; display:flex; align-items:center; gap:5px; cursor:pointer;">
+                            <input type="radio" name="sessionType" data-bind="checked: isRecurring, checkedValue: false" /> One-Time Session
+                        </label>
+                        <label style="margin:0; display:flex; align-items:center; gap:5px; cursor:pointer;">
+                            <input type="radio" name="sessionType" data-bind="checked: isRecurring, checkedValue: true" /> Recurring Session
+                        </label>
+                    </div>
+
+                    <label data-bind="text: isRecurring() ? 'Team / Meeting Name:' : 'Session Name:'"></label>
+                    <input type="text" data-bind="value: sessionName" placeholder="e.g., Friday Dev Lunch" />
+
+                    
+                    <div data-bind="visible: isRecurring" style="display: none; margin-bottom: 15px; background: #f8fafc; padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px;">
+                        <label>Days to run:</label>
+                        <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px;">
+                            <label style="font-weight: normal; margin:0;"><input type="checkbox" value="1" data-bind="checked: selectedDays"> Mon</label>
+                            <label style="font-weight: normal; margin:0;"><input type="checkbox" value="2" data-bind="checked: selectedDays"> Tue</label>
+                            <label style="font-weight: normal; margin:0;"><input type="checkbox" value="3" data-bind="checked: selectedDays"> Wed</label>
+                            <label style="font-weight: normal; margin:0;"><input type="checkbox" value="4" data-bind="checked: selectedDays"> Thu</label>
+                            <label style="font-weight: normal; margin:0;"><input type="checkbox" value="5" data-bind="checked: selectedDays"> Fri</label>
+                        </div>
+                        <label>Start Time:</label>
+                        <input type="time" data-bind="value: scheduledTime" />
+                        
+                        <div style="display: flex; gap: 15px; margin-top: 10px;">
+                            <div style="flex: 1;">
+                                <label style="font-size: 0.9em;">Start Date:</label>
+                                <input type="date" data-bind="value: scheduleStartDate" />
+                            </div>
+                            <div style="flex: 1;">
+                                <label style="font-size: 0.9em;">End Date (Optional):</label>
+                                <input type="date" data-bind="value: scheduleEndDate" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <label for="duration">Voting stays open for:</label>
+                    <select id="duration" data-bind="value: durationMinutes">
+                        <option value="30">30 minutes</option>
+                        <option value="60" selected>1 hour</option>
+                        <option value="120">2 hours</option>
+                        <option value="240">4 hours</option>
+                        <option value="custom">Custom Time</option>
+                    </select>
+                    <input type="number" data-bind="visible: durationMinutes() === 'custom', value: customDuration" placeholder="Minutes" min="1" step="1" />
+
+                    <button data-bind="click: createSession, text: isRecurring() ? 'Create Recurring Team' : 'Create Session'"></button>
+                </div>
+
+                <div class="panel" data-bind="visible: createdSession">
+                    <h2>Session created!</h2>
+                    <p>Share this code with your team:</p>
+                    <p class="join-code" data-bind="text: createdSession() && createdSession().joinCode, click: copyJoinCode"></p>
+
+                    <button data-bind="click: goToCreatedSession">Go to Session</button>
+                </div>
+            </div>
+
+            
+            <div class="grid-column">
+                <div class="panel">
+                    <h2>Join an existing session</h2>
+                    <input type="text"
+                           data-bind="value: joinCodeInput, valueUpdate: 'input', event: { keypress: handleJoinEnterKey }"
+                           placeholder="Enter join code..." />
+                    <button data-bind="click: joinSession, enable: joinCodeInput().trim().length > 0">
+                        Join
+                    </button>
+                </div>
+
+                <div class="panel" data-bind="visible: mySessions().length > 0">
+                    <h2>One Time Sessions</h2>
+                    <ul class="my-sessions-list" data-bind="foreach: pagedSessions">
+                        <li style="flex-direction: column; align-items: stretch; gap: 8px;">
+                            <div style="display: flex; align-items: center; width: 100%;">
+                                <div class="session-info-item" style="display: flex; flex-direction: column; gap: 4px; flex-grow: 1; margin-right: 16px;">
+                                    <strong class="session-name-display" data-bind="text: name" style="font-size: 1rem; color: #1e293b;"></strong>
+                                    <div style="display: flex; align-items: center; gap: 8px;">
+                                        <span class="join-code-small" data-bind="text: joinCode"></span>
+                                        <span class="session-status-badge" data-bind="text: status(), css: { open: status() === 'Open', closed: status() === 'Closed' }"></span>
+                                    </div>
+                                </div>
+                                <div style="margin-left: auto; display: flex; flex-direction: row; gap: 6px; align-items: center;">
+                                    <button data-bind="click: $parent.goToMySession">Manage</button>
+                                    <button data-bind="click: $parent.startEdit" style="background: linear-gradient(135deg, #ec4899, #db2777); color: white; box-shadow: 0 4px 6px -1px rgba(236, 72, 153, 0.2);">Edit</button>
+                                    <button data-bind="click: $parent.deleteSession" style="background: linear-gradient(135deg, #ef4444, #dc2626); color: white; box-shadow: 0 4px 6px -1px rgba(239, 68, 68, 0.2);">Delete</button>
+                                </div>
+                            </div>
+                            
+                            <div class="edit-session-form" data-bind="visible: $parent.editingSession() && $parent.editingSession().sessionId === sessionId" style="width: 100%; border-top: 1px solid #e2e8f0; padding-top: 12px; margin-top: 4px; display: flex; flex-direction: column; gap: 8px;">
+                                <div style="display: flex; flex-direction: column; gap: 4px;">
+                                    <label style="font-weight: 600; font-size: 0.85rem; color: #475569;">Edit Session Name:</label>
+                                    <input type="text" maxlength="32" data-bind="value: $parent.editSessionName" style="padding: 6px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 0.9rem;" />
+                                </div>
+                                <div style="display: flex; gap: 8px;">
+                                    <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
+                                        <label style="font-weight: 600; font-size: 0.85rem; color: #475569;">Time Action:</label>
+                                        <select data-bind="value: $parent.editTimeAction" style="padding: 6px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 0.9rem; background-color: #fff;">
+                                            <option value="add">Add Time</option>
+                                            <option value="remove">Remove Time</option>
+                                        </select>
+                                    </div>
+                                    <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
+                                        <label style="font-weight: 600; font-size: 0.85rem; color: #475569;">Time Amount:</label>
+                                        <select data-bind="value: $parent.editTimeAmount" style="padding: 6px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 0.9rem; background-color: #fff;">
+                                            <option value="5">5 mins</option>
+                                            <option value="10">10 mins</option>
+                                            <option value="15">15 mins</option>
+                                            <option value="custom">Custom</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div data-bind="visible: $parent.editTimeAmount() === 'custom'" style="display: flex; flex-direction: column; gap: 4px;">
+                                    <label style="font-weight: 600; font-size: 0.85rem; color: #475569;">Custom Time (minutes):</label>
+                                    <input type="number" min="1" step="1" data-bind="value: $parent.editCustomMinutes" placeholder="Minutes" style="padding: 6px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 0.9rem;" />
+                                </div>
+                                <div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px;">
+                                    <button data-bind="click: $parent.cancelEdit" style="background: linear-gradient(135deg, #64748b, #475569); color: white; border: none; box-shadow: 0 4px 6px -1px rgba(100, 116, 139, 0.2);">Cancel</button>
+                                    <button data-bind="click: $parent.saveEdit" style="background-color: #3b82f6; color: #ffffff; border: 1px solid #2563eb;">Save</button>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+
+                    
+                    <div class="pagination-controls" data-bind="visible: totalPages() > 1">
+                        <button data-bind="click: prevPage, enable: currentPage() > 1">Prev</button>
+                        <span>Page <span data-bind="text: currentPage"></span> of <span data-bind="text: totalPages"></span></span>
+                        <button data-bind="click: nextPage, enable: currentPage() < totalPages()">Next</button>
+                    </div>
+                </div>
+
+                <div class="panel" data-bind="visible: myTeamSchedules().length > 0">
+                    <h2>Recurring Sessions</h2>
+                    <ul class="my-sessions-list" data-bind="foreach: myTeamSchedules">
+                        <li style="flex-direction: column; align-items: stretch; gap: 8px;">
+                            <div style="display: flex; align-items: center; width: 100%;">
+                                <div class="session-info-item" style="display: flex; flex-direction: column; gap: 4px; flex-grow: 1; margin-right: 16px;">
+                                    <strong data-bind="text: name" style="font-size: 1rem; color: #1e293b;"></strong>
+                                    <div style="display: flex; gap: 8px; align-items: center;">
+                                        <span class="join-code-small" data-bind="text: teamCode"></span>
+                                        <span class="session-status-badge" data-bind="text: status, css: { open: status === 'Open', upcoming: status === 'Upcoming', closed: status === 'Closed' }"></span>
+                                        <span style="font-size: 0.8rem; color: #64748b;">@ <span data-bind="text: startTime"></span></span>
+                                    </div>
+                                </div>
+                                <div style="margin-left: auto; display: flex; flex-direction: row; gap: 6px; align-items: center;">
+                                    <button data-bind="click: $parent.manageTeamSchedule">Manage</button>
+                                    <button data-bind="click: $parent.editTeamSchedule" style="background: linear-gradient(135deg, #ec4899, #db2777); color: white; box-shadow: 0 4px 6px -1px rgba(236, 72, 153, 0.2);">Edit</button>
+                                    <button data-bind="click: $parent.deleteTeamSchedule" style="background: linear-gradient(135deg, #ef4444, #dc2626); color: white; box-shadow: 0 4px 6px -1px rgba(239, 68, 68, 0.2);">Delete</button>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    
+    <div class="modal-overlay" data-bind="visible: editingScheduleId" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
+        <div class="panel" style="background: white; padding: 20px; border-radius: 8px; width: 400px; max-width: 90%; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin: auto; margin-top: 50px; max-height: 90vh; overflow-y: auto;">
+            <h2>Edit Recurring Team</h2>
+            
+            <label>Team Name:</label>
+            <input type="text" data-bind="value: editRecName" placeholder="e.g., Friday Dev Lunch" />
+
+            <label>Days to run:</label>
+            <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px;">
+                <label style="font-weight: normal; margin:0;"><input type="checkbox" value="1" data-bind="checked: editRecDays"> Mon</label>
+                <label style="font-weight: normal; margin:0;"><input type="checkbox" value="2" data-bind="checked: editRecDays"> Tue</label>
+                <label style="font-weight: normal; margin:0;"><input type="checkbox" value="3" data-bind="checked: editRecDays"> Wed</label>
+                <label style="font-weight: normal; margin:0;"><input type="checkbox" value="4" data-bind="checked: editRecDays"> Thu</label>
+                <label style="font-weight: normal; margin:0;"><input type="checkbox" value="5" data-bind="checked: editRecDays"> Fri</label>
+            </div>
+            
+            <label>Start Time:</label>
+            <input type="time" data-bind="value: editRecTime" />
+            
+            <div style="display: flex; gap: 15px; margin-top: 10px;">
+                <div style="flex: 1;">
+                    <label style="font-size: 0.9em;">Start Date:</label>
+                    <input type="date" data-bind="value: editRecStartDate" />
+                </div>
+                <div style="flex: 1;">
+                    <label style="font-size: 0.9em;">End Date (Optional):</label>
+                    <input type="date" data-bind="value: editRecEndDate" />
+                </div>
+            </div>
+
+            <label for="editDuration">Voting stays open for:</label>
+            <select id="editDuration" data-bind="value: editRecDuration">
+                <option value="30">30 minutes</option>
+                <option value="60">1 hour</option>
+                <option value="120">2 hours</option>
+                <option value="240">4 hours</option>
+                <option value="custom">Custom Time</option>
+            </select>
+            <input type="number" data-bind="visible: editRecDuration() === 'custom', value: editRecCustomDuration" placeholder="Minutes" min="1" step="1" />
+
+            <div style="display: flex; gap: 10px; margin-top: 15px; justify-content: flex-end;">
+                <button data-bind="click: cancelEditTeamSchedule" style="background: #94a3b8; color: white; width: auto; margin: 0; padding: 10px 15px;">Cancel</button>
+                <button data-bind="click: saveEditedTeamSchedule" style="background: #3b82f6; color: white; width: auto; margin: 0; padding: 10px 15px;">Update</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/knockout/3.5.1/knockout-latest.min.js"></script>
+    <script src="home.js"></script>
+</body>
+</html>
